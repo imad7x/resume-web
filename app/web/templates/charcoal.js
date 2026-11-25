@@ -6,6 +6,7 @@ Resume.template({
   id: "charcoal",
   tags: ["columns"], ats: "medium", example: "engineer",
   name: "Charcoal",
+  main: ".left",               // the main column (render.js extras: added sections go here)
   description: "Centred name on a dark band, contact, skills and education in a grey right column",
   order: 1,                   // first in the picker
   width: 794,                 // A4 width, so the text prints at its true 13px like the original did

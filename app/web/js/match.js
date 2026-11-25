@@ -116,7 +116,12 @@
         input("Job title", "role", { placeholder: "e.g. Data Engineer" }),
         input("Company", "company", { placeholder: "Optional" }),
         input("Job ad", "jd", { multiline: true, wide: true, placeholder: "Paste the whole job ad here" })),
-      S.doc.target ? el("div.match-clear", {}, clear) : null,
+      S.doc.target ? el("div.match-clear", {}, clear,
+        S.doc.target.jd && !S.doc.target.base ? btn("Make a version for this job", "small soft", async () => {
+          await RS.flush();
+          RS.closeDrawer();
+          RS.tailorDialog(Object.assign({}, S.doc.target), S.doc.id);
+        }, "copy", "A copy of this resume with what fits this job first; this one stays as it is") : null) : null,
       out);
     const node = RS.openDrawer("match", "Job match", body, "page", () => draw(false));
     if (!node) return;

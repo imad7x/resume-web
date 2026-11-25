@@ -7,6 +7,7 @@ Resume.template({
   tags: ["photo", "creative"], ats: "low", example: "designer", skills: "bars",
   slots: { side: ["summary", "education", "skills", "languages"], main: ["work", "projects", "interests"] },
   own: ["contact"], titles: { work: "Work experience", interests: "Hobbies" },
+  options: { swap: true },
   css: `
     .doc { font-size: 11.6px; line-height: 1.6; color: #45454a; }
     .doc::before { content: ""; top: 0; bottom: 0; right: 0; width: 61%; background: #e7e7e8; }
@@ -40,6 +41,10 @@ Resume.template({
     .skill .bar { height: 5px; border-radius: 3px; background: #cfcfd2; }
     .grp b { font-size: 10px; letter-spacing: .2em; text-transform: uppercase; margin-bottom: 4px; }
     .pipes { letter-spacing: .14em; text-transform: uppercase; font-size: 10.5px; line-height: 2; color: #2c2c30; }
+    .doc.swap .cols { flex-direction: row-reverse; }
+    .doc.swap::before { right: auto; left: 0; }
+    .doc.swap .side { padding-inline: calc(22px * var(--pad)) calc(40px * var(--pad)); }
+    .doc.swap .main { padding-inline: calc(38px * var(--pad)) calc(26px * var(--pad)); }
   `,
   frame(r, h, slot) {
     const b = r.basics, words = b.name.split(/\s+/), last = words.pop() || "";

@@ -278,8 +278,80 @@
     awards: [{ title: "Secretary's Award for Excellence", awarder: "U.S. Department of Veterans Affairs", date: "2023-11" }],
   };
 
-  const list = { marketing, creative, content, designer, engineer, fresher, academic, nurse, lawyer, federal };
+  // (2026-11-23, W2) for the Marriage biodata, Overseas and Mentor designs
+  const biodata = {
+    basics: {
+      name: "Ananya Rao", label: "Marriage biodata", email: "ananya.family@example.com", phone: "+91 90000 11223",
+      image: "data/examples/p1.svg", summary: "Calm, family-minded and curious. I work as a product designer in Bengaluru, love Carnatic music and weekend treks, and value honesty, kindness and shared ambitions.",
+      location: { city: "Bengaluru", region: "Karnataka", countryCode: "IN" }, profiles: [],
+      personal: [{ label: "Date of birth", value: "12 August 1997" }, { label: "Time and place of birth", value: "6:40 am, Mysuru" },
+        { label: "Height", value: "5 ft 4 in" }, { label: "Religion", value: "Hindu" }, { label: "Mother tongue", value: "Kannada" },
+        { label: "Diet", value: "Vegetarian" }, { label: "Residence", value: "Jayanagar, Bengaluru" }],
+    },
+    work: [{ position: "Product Designer", name: "Borcelle Software", location: "Bengaluru", startDate: "2021-07", endDate: "", highlights: [] }],
+    education: [{ studyType: "M.Des", area: "Interaction Design", institution: "National Institute of Design", startDate: "2019", endDate: "2021" },
+      { studyType: "B.Arch", area: "", institution: "Manipal Academy of Higher Education", startDate: "2014", endDate: "2019" }],
+    languages: [{ language: "Kannada", fluency: "Native" }, { language: "English", fluency: "Fluent" }, { language: "Hindi", fluency: "Good" }],
+    interests: [{ name: "Carnatic music" }, { name: "Trekking" }, { name: "Cooking" }, { name: "Reading" }],
+    custom: [{ id: "family", title: "Family", kind: "list", items: [], text: "",
+      lines: ["Father: Suresh Rao, retired bank manager", "Mother: Lakshmi Rao, school teacher", "Brother: Karthik Rao, software engineer in Pune (married)"] },
+    { id: "expect", title: "Looking for", kind: "text", items: [], lines: [],
+      text: "A well-educated, kind partner from a warm family, open to living in Bengaluru." }],
+  };
+
+  const gulf = {
+    basics: {
+      name: "Mohammed Shafeeq", label: "Electrical Supervisor (MEP)", email: "shafeeq.mep@example.com", phone: "+91 90000 44556",
+      image: "data/examples/p3.svg",
+      summary: "Electrical supervisor with 9 years on commercial and residential MEP projects in the UAE and India. Leads crews of 25, reads shop drawings, and closes snag lists ahead of handover with a clean safety record.",
+      location: { city: "Kozhikode", region: "Kerala", countryCode: "IN" }, profiles: [],
+      personal: [{ label: "Nationality", value: "Indian" }, { label: "Passport", value: "Valid till 2031" }, { label: "Visa status", value: "Available to join" },
+        { label: "Driving licence", value: "UAE light vehicle" }, { label: "Date of birth", value: "3 May 1991" }, { label: "Notice period", value: "30 days" }],
+    },
+    work: [
+      { position: "Electrical Supervisor", name: "Ginyard Contracting LLC", location: "Dubai, UAE", startDate: "2019-02", endDate: "",
+        highlights: ["Supervised LV installation for a 32-floor tower: 1,800 points, 14 DBs, handed over 3 weeks early",
+          "Led crews of up to 25 electricians and helpers with zero lost-time incidents in 4 years",
+          "Cut snag items at handover by 40% with a floor-by-floor checklist"] },
+      { position: "Electrical Foreman", name: "Wardiere Engineering", location: "Abu Dhabi, UAE", startDate: "2016-01", endDate: "2019-01",
+        highlights: ["Ran cable pulling, containment and termination for villas and a mall extension", "Coordinated DEWA and ADDC inspections"] },
+      { position: "Site Electrician", name: "Borcelle Builders", location: "Kochi, India", startDate: "2014-06", endDate: "2015-12",
+        highlights: ["Installed wiring and panels for residential apartments"] },
+    ],
+    education: [{ studyType: "Diploma", area: "Electrical and Electronics Engineering", institution: "Government Polytechnic College, Kozhikode", startDate: "2011", endDate: "2014" }],
+    certificates: [{ name: "Licensed Electrician (Grade A)", issuer: "Kerala State Electrical Licensing Board", date: "2014-09" },
+      { name: "IOSH Managing Safely", issuer: "IOSH", date: "2020-03" }],
+    skills: [{ name: "Electrical", keywords: ["LV installation", "DB and MCC panels", "Cable sizing", "Earthing and lightning protection"] },
+      { name: "Site", keywords: ["Shop drawings", "Snag lists", "Crew planning", "Safety toolbox talks"] }],
+    languages: [{ language: "Malayalam", fluency: "Native" }, { language: "English", fluency: "Fluent" }, { language: "Hindi", fluency: "Good" }, { language: "Arabic", fluency: "Basic" }],
+    declaration: { text: "I hereby declare that the details above are true to the best of my knowledge.", place: "Kozhikode", date: "" },
+  };
+
+  const teacher = {
+    basics: {
+      name: "Priya Menon", label: "Mathematics Teacher (TGT)", email: "priya.menon@example.com", phone: "+91 90000 77889",
+      summary: "Mathematics teacher with 7 years in CBSE schools. Turns abstract ideas into hands-on activities, raised the class 10 board average by 11 marks, and mentors new teachers in lesson planning.",
+      location: { city: "Kochi", region: "Kerala", countryCode: "IN" }, profiles: [],
+    },
+    work: [
+      { position: "TGT Mathematics", name: "Borcelle Public School (CBSE)", location: "Kochi", startDate: "2020-06", endDate: "",
+        highlights: ["Teach classes 8 to 10 (4 sections, 160 students); class 10 board average up from 71 to 82", "Built a maths lab with 40 low-cost activity kits",
+          "Mentor 3 new teachers each year in lesson planning and assessment"] },
+      { position: "Mathematics Teacher", name: "Wardiere English Medium School", location: "Thrissur", startDate: "2017-06", endDate: "2020-05",
+        highlights: ["Taught classes 6 to 9; started the Olympiad club (12 students qualified for the regional round)"] },
+    ],
+    education: [{ studyType: "B.Ed", area: "Mathematics", institution: "University of Calicut", startDate: "2016", endDate: "2017" },
+      { studyType: "M.Sc", area: "Mathematics", institution: "St. Teresa's College, Ernakulam", startDate: "2014", endDate: "2016", score: "First class" }],
+    certificates: [{ name: "CTET (Paper II)", issuer: "CBSE", date: "2017-01" }, { name: "Google Certified Educator, Level 1", issuer: "Google for Education", date: "2021-04" }],
+    skills: [{ name: "Subjects", keywords: ["Algebra", "Geometry", "Statistics", "Olympiad maths"] },
+      { name: "Classroom", keywords: ["Activity-based learning", "Differentiated instruction", "Google Classroom", "GeoGebra"] }],
+    awards: [{ title: "Best Teacher Award", awarder: "Borcelle Public School", date: "2023-09" }],
+    languages: [{ language: "Malayalam", fluency: "Native" }, { language: "English", fluency: "Fluent" }, { language: "Hindi", fluency: "Good" }],
+  };
+
+  const list = { marketing, creative, content, designer, engineer, fresher, academic, nurse, lawyer, federal, biodata, gulf, teacher };
   const names = { marketing: "Marketing manager", creative: "Creative director", content: "Content creator", designer: "Designer",
-    engineer: "Software engineer", fresher: "Student or fresher", academic: "Researcher", nurse: "Nurse", lawyer: "Lawyer", federal: "US federal employee" };
+    engineer: "Software engineer", fresher: "Student or fresher", academic: "Researcher", nurse: "Nurse", lawyer: "Lawyer", federal: "US federal employee",
+    biodata: "Marriage biodata", gulf: "Gulf and overseas", teacher: "Teacher" };
   window.Examples = { list, names, get: (id) => JSON.parse(JSON.stringify(list[id] || engineer)) };
 })();

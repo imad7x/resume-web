@@ -6,7 +6,7 @@
 
   const SWATCHES = ["#2563eb", "#1e3a5f", "#2b3350", "#0e7490", "#0f766e", "#047857", "#6d28d9", "#be123c", "#7f1d1d", "#b45309", "#37373a", "#111827"];
   const FILTERS = [["all", "All"], ["photo", "With photo"], ["sidebar", "Sidebar"], ["simple", "One column"], ["ats", "ATS-safe"],
-    ["student", "Student"], ["academic", "Academic"], ["creative", "Creative"]];
+    ["student", "Student"], ["india", "India"], ["academic", "Academic"], ["creative", "Creative"], ["biodata", "Biodata"]];
   const ATS = { high: "Reads well in application systems", medium: "Columns: most systems cope, some jumble the order", low: "For people, not for upload forms" };
   const matches = (t, f) => f === "all" || (f === "ats" ? t.ats === "high" : (t.tags || []).includes(f));
 
@@ -103,6 +103,42 @@
     else toast(`Still ${pagesFor(S.doc.design)} pages at the smallest size. Hide a section or cut a few lines.`);
   }
 
+  /* The studio's section list (v2 designs): order, column, heading and hide, per version. */
+  function sectionsBox(def, slots) {
+    const names = { side: "Side", main: "Main" };
+    const order = RS.pageOrder(), own = new Set(def.own || []);
+    const r = Resume.tidy(S.doc.resume);
+    const drawn = new Map(Resume.plan(def, r, Object.assign({}, S.doc.design, { sections: order.map((x) => Object.assign({}, x, { hidden: false })) }))
+      .map((c) => [c.key, c]));
+    const rows = order.filter((x) => drawn.has(x.key) && !own.has(x.key) && (x.key === "summary" || x.key === "contact" || RS.railKeys().includes(x.key)));
+    const list = el("div.sec-list");
+    const bySlot = slots.length > 1 ? slots : [null];
+    for (const slot of bySlot) {
+      const mine = rows.filter((x) => !slot || drawn.get(x.key).slot === slot);
+      if (!mine.length) continue;
+      if (slot) list.append(el("div.sec-col", { text: (names[slot] || slot) + " column" }));
+      mine.forEach((x, i) => {
+        const c = drawn.get(x.key), s = x.key === "summary" ? { title: x.title || c.title, own: "Profile" } : x.key === "contact" ? { title: x.title || c.title, own: "Contact" } : RS.sectionOf(x.key);
+        const title = el("input", { value: x.title || c.title, attrs: { "aria-label": "Heading of " + c.title, maxlength: 60 } });
+        title.addEventListener("change", () => {
+          const t = title.value.trim();
+          const cs = x.key.startsWith("custom:") && RS.sectionOf(x.key).custom;
+          if (cs) { cs.title = t || cs.title; changed(); RS.renderRail(); } else RS.sectionPatch(x.key, { title: t && t !== (s.own || c.title) ? t : "" });
+        });
+        list.append(el("div.sec-row" + (x.hidden ? ".off" : ""), {},
+          iconBtn("up", "Move up", () => RS.moveSection(x.key, mine[i - 1].key, false, c.slot), i ? "" : "dis"),
+          iconBtn("down", "Move down", () => RS.moveSection(x.key, mine[i + 1].key, true, c.slot), i < mine.length - 1 ? "" : "dis"),
+          title,
+          slots.length > 1 ? iconBtn("columns", "Move to the " + (c.slot === "side" ? "main" : "side") + " column",
+            () => RS.moveSection(x.key, null, false, slots.find((n) => n !== c.slot))) : null,
+          iconBtn(x.hidden ? "eyeoff" : "eye", x.hidden ? "Show " + c.title : "Hide " + c.title, () => RS.sectionPatch(x.key, { hidden: !x.hidden }))));
+      });
+    }
+    for (const b of list.querySelectorAll(".icon-btn.dis")) b.disabled = true;
+    return el("section", {}, el("h3", { text: "Sections" }), list,
+      el("p.hint", { text: "Order, column and heading for this version. You can also drag sections on the page (Move sections)." }));
+  }
+
   function openDesign() {
     if (innerWidth <= 900) setView(true);
     const design = S.doc.design;
@@ -128,39 +164,62 @@
           on: { input: () => { const v = +input.value; out.textContent = o.show(v); setDesign({ [o.key]: v === 1 ? undefined : v }); } } });
         return el("label.range", {}, el("span", { text: o.label }), input, out);
       };
+      const opt = def.options || {}, slots = def.slots ? Object.keys(def.slots) : [];
+      const sw = (cls, color, label, on, fn) => {
+        const b = el("button." + cls + (on ? ".on" : ""), { type: "button", attrs: { title: label, "aria-label": label, "aria-pressed": String(!!on) }, on: { click: fn } });
+        b.style.background = color;
+        return b;
+      };
+      const themeOn = (t) => (design.accent || "").toLowerCase() === t.accent && (design.tone || "white") === t.tone;
       style.replaceChildren(...[
         el("section", {}, el("h3", { text: "Fit" }),
           el("div.fit-row", {}, btn("Fit to one page", "small", () => fitTo(1), "check"), btn("Fit to two pages", "small", () => fitTo(2), "check")),
           el("p.hint", { text: "Shrinks text and spacing only as much as needed." })),
+        el("section", {}, el("h3", { text: "Colour themes" }),
+          el("div.theme-grid", {}, Resume.THEMES.map((t) => {
+            const b = el("button.theme" + (themeOn(t) ? ".on" : ""), { type: "button", attrs: { "aria-pressed": String(themeOn(t)) },
+              on: { click: () => setDesign({ accent: t.accent, tone: t.tone === "white" ? undefined : t.tone }) } },
+              el("span.theme-chip", {}, el("i")), el("span", { text: t.name }));
+            b.querySelector(".theme-chip").style.background = Resume.TONES[t.tone].paper;
+            b.querySelector(".theme-chip i").style.background = t.accent;
+            return b;
+          }))),
         el("section", {}, el("h3", { text: "Colour" }),
           el("div.swatches", {},
             el("button.btn.small" + (!design.accent ? ".primary" : ""), { type: "button", text: "Design’s own", on: { click: () => setDesign({ accent: "" }) } }),
-            ...SWATCHES.map((c) => {
-              const s = el("button.swatch" + ((design.accent || "").toLowerCase() === c ? ".on" : ""), { type: "button",
-                attrs: { title: c, "aria-label": "Accent " + c }, on: { click: () => setDesign({ accent: c }) } });
-              s.style.background = c;
-              return s;
-            }), custom)),
+            ...SWATCHES.map((c) => sw("swatch", c, "Accent " + c, (design.accent || "").toLowerCase() === c, () => setDesign({ accent: c }))), custom)),
+        el("section", {}, el("h3", { text: "Paper" }),
+          el("div.swatches.tones", {}, Object.entries(Resume.TONES).map(([id, t]) =>
+            el("span.tone-wrap", {}, sw("swatch.tone", t.paper, t.name + " paper", (design.tone || "white") === id,
+              () => setDesign({ tone: id === "white" ? undefined : id })), el("small", { text: t.name })))),
+          seg("paper", [["a4", "A4"], ["letter", "US Letter"]])),
+        opt.header || opt.swap ? el("section", {}, el("h3", { text: "Layout" }),
+          opt.header ? el("div.field-ish", {}, el("span.sub-h", { text: "Header" }), seg("header", [["", "Design’s own"]].concat(opt.header))) : null,
+          opt.swap ? el("label.switch", {}, el("input", { type: "checkbox", checked: !!design.swap,
+            on: { change: (e) => setDesign({ swap: e.target.checked || undefined }) } }), "Side column on the other side") : null) : null,
         el("section", {}, el("h3", { text: "Size and spacing" }),
           ...SLIDERS.filter((o) => v2 || o.only !== "v2").map(range),
-          v2 ? null : el("p.hint", { text: "Spacing, margins and fonts can be changed in the newer designs (Portrait, Director, Editorial, Masthead, ATS plain, Campus, Academic CV)." })),
-        v2 ? el("section", {}, el("h3", { text: "Fonts" }),
+          v2 ? null : el("p.hint", { text: "Spacing and margins change in the newer designs (Portrait, Director, ATS plain, Campus, Fresher…)." })),
+        el("section", {}, el("h3", { text: "Fonts" }),
           el("div.font-grid", {}, [["", { name: "Design’s own", head: (def.fonts || {}).head, body: (def.fonts || {}).body }]].concat(Object.entries(Resume.FONTS)).map(([id, f]) => {
             const b = el("button.font" + ((design.font || "") === id ? ".on" : ""), { type: "button", on: { click: () => setDesign({ font: id || undefined }) } },
               el("b", { text: "Aa" }), el("span", { text: f.name }));
-            b.firstChild.style.fontFamily = `"${f.head}"`;
+            if (f.head) b.firstChild.style.fontFamily = `"${f.head}"`;
             return b;
-          }))) : null,
+          }))),
+        v2 ? sectionsBox(def, slots) : null,
         el("section", {}, el("h3", { text: "Dates" }),
           seg("dateFmt", [["", "Design’s own"], ["short", "Mar 2024"], ["long", "March 2024"], ["num", "03/2024"], ["year", "2024"]])),
         photo ? el("section", {}, el("h3", { text: "Photo" }),
           el("label.switch", {}, el("input", { type: "checkbox", checked: design.photo !== false,
             on: { change: (e) => setDesign({ photo: e.target.checked ? undefined : false }) } }), "Show the photo"),
           seg("photoShape", [["", "Design’s own"], ["round", "Round"], ["soft", "Soft corners"], ["square", "Square"]])) : null,
-        el("section", {}, el("h3", { text: "Paper" }),
-          seg("paper", [["a4", "A4"], ["letter", "US Letter"]])),
+        el("section", {}, el("h3", { text: "QR code" }),
+          el("label.switch", {}, el("input", { type: "checkbox", checked: design.qr === true,
+            on: { change: (e) => setDesign({ qr: e.target.checked || undefined }) } }), "A QR code to your website or profile"),
+          el("p.hint", { text: "Printed under your contact details, so a recruiter holding the paper can open your link. Add the link in Profile first." })),
         el("section", {}, btn("Back to the design’s own style", "small ghost", () => {
-          for (const k of ["scale", "spacing", "margins", "font", "dateFmt", "photoShape", "photo"]) delete design[k];
+          for (const k of ["scale", "spacing", "margins", "font", "dateFmt", "photoShape", "photo", "tone", "header", "swap", "qr"]) delete design[k];
           design.accent = "";
           changed();
         }))].filter(Boolean));

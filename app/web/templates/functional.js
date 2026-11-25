@@ -8,6 +8,7 @@ Resume.template({
   tags: ["simple", "ats"], ats: "high", example: "content",
   slots: { main: ["summary", "skills", "work", "projects", "education", "certificates", "languages", "awards"] },
   own: ["contact"], titles: { summary: "Profile", skills: "What I do", work: "Results and work history" },
+  options: { header: [["center", "Centred"], ["band", "Colour band"], ["rule", "Thick rule"]] },
   css: `
     .doc { font-size: 12.4px; line-height: 1.5; color: #1d2733; }
     .page { padding-inline: calc(56px * var(--pad)); }

@@ -72,33 +72,21 @@
   function photoBox(b) {
     const pic = el("div.photo-pic");
     const remove = btn("Remove", "small ghost", () => { b.image = ""; draw(); changed(); });
+    const adjust = btn("Crop", "small ghost", async () => {
+      const url = await RS.cropPhoto(b.image);
+      if (url) { b.image = url; draw(); changed(); }
+    }, "image", "Move and zoom the photo in its frame");
     const draw = () => {
       pic.replaceChildren(b.image ? el("img", { src: b.image, alt: "" }) : icon("user"));
-      remove.hidden = !b.image;
+      remove.hidden = adjust.hidden = !b.image;
     };
     draw();
     return el("div.box.box-pad.photo-box", {}, pic, el("div", {},
       el("b", { text: "Photo" }),
       el("p.hint", { text: "Optional. Designs marked “photo” show it, the others leave it out. Resumes for the US, UK and Canada usually go without one." }),
-      el("div.photo-actions", {}, btn(b.image ? "Change photo" : "Choose photo", "small soft", () => pickPhoto((url) => { b.image = url; draw(); changed(); }), "image"), remove)));
+      el("div.photo-actions", {}, btn(b.image ? "Change photo" : "Choose photo", "small soft", () => pickPhoto((url) => { b.image = url; draw(); changed(); }), "image"), adjust, remove)));
   }
-  function pickPhoto(done) {
-    const input = el("input", { type: "file", attrs: { accept: "image/png,image/jpeg,image/webp" } });
-    input.addEventListener("change", async () => {
-      const f = input.files[0];
-      if (!f) return;
-      try {
-        const bmp = await createImageBitmap(f);
-        const W = 480, H = 600, scale = Math.max(W / bmp.width, H / bmp.height);
-        const sw = W / scale, sh = H / scale;
-        const c = el("canvas", { width: W, height: H });
-        // centred across, a little above the middle down: faces sit high in a photo
-        c.getContext("2d").drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) * 0.3, sw, sh, 0, 0, W, H);
-        done(c.toDataURL("image/jpeg", 0.86));
-      } catch (err) { toast("Couldn’t read that image"); }
-    });
-    input.click();
-  }
+  const pickPhoto = (done) => RS.pickPhoto(done);        // js/photo.js: pick, then crop and zoom
 
   // ---- list sections with entries that open (experience, education, projects)
   const LISTS = {
@@ -689,7 +677,11 @@
           toast("Summary replaced", "Undo", () => RS.undo());
         } } }, icon("plus"), el("span", { text: t }))));
     }, "bulb", "Three drafts built from your resume");
-    return el("div.summary-drafts", {}, open, list);
+    const ai = btn("Ask your AI app", "small ghost ideas-btn", () => {
+      const ta = S.ui.inner.querySelector('[data-k="summary"]');
+      if (ta) RS.askAI({ what: "summary", field: ta });
+    }, "bulb", "A ready prompt for the AI app you use; its answer comes back here");
+    return el("div.summary-drafts", {}, el("div.ai-row", {}, open, ai), list);
   }
 
   /* Skills often asked for in this kind of job that the resume doesn't list (data/phrases.js). */

@@ -4,6 +4,7 @@ Resume.template({
   id: "sidebar",
   tags: ["sidebar"], ats: "medium", example: "marketing",
   name: "Sidebar",
+  main: ".main",               // the main column (render.js extras: added sections go here)
   description: "Coloured left column for contact and skills, roomy experience column",
   width: 794,
   accent: "#1e3a5f",

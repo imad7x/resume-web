@@ -57,6 +57,12 @@
  *
  * In their CSS: var(--font-head), var(--font-body), var(--accent), and
  * var(--sp) (spacing, 1 = normal) and var(--pad) (page padding, 1 = normal).
+ *
+ * Design studio (W2, 2026-11-23). A template can offer, and style in its CSS:
+ *     options: { header: [["center", "Centred"], ["band", "Colour band"]],   // .doc.hd-center, .doc.hd-band
+ *                swap: true }                                               // .doc.swap: the columns change sides
+ * Every design follows design.tone (the paper, var(--paper)) and design.font (v1 designs too: their own
+ * font families give way to the pair chosen).
  */
 (function () {
   "use strict";
@@ -288,7 +294,9 @@
     if (key.startsWith("custom:")) {
       const cs = customOf(r, key);
       if (!cs) return "";
-      if (cs.kind === "text") return cs.text ? `<p class="text">${md(cs.text)}</p>` : "";
+      // a blank line starts a new paragraph, a single line break stays one (W3: the cover letter is such a section)
+      if (cs.kind === "text") return cs.text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+        .map((p) => `<p class="text">${md(p).replace(/\n/g, "<br>")}</p>`).join("");
       if (cs.kind === "list") return cs.lines.length ? `<ul class="pts">${cs.lines.map((l) => `<li>${md(l)}</li>`).join("")}</ul>` : "";
     }
     return items(r, key).map((it) => draw(it, h, c)).join("");
@@ -314,12 +322,14 @@
     return out;
   }
 
+  /* Some designs' own drawings return a bare wrapper for an empty section ("<p></p>"): no heading for that. */
+  const hasContent = (html) => /<(img|svg)\b/i.test(html) || /\S/.test(html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " "));
   function compose(def, r, design) {
     const html = {};
     for (const n of Object.keys(def.slots)) html[n] = "";
     for (const c of plan(def, r, design)) {
       const inner = body(def, r, c);
-      if (!inner || !inner.trim()) continue;
+      if (!inner || !hasContent(inner)) continue;
       const head = def.heading ? def.heading(esc(c.title), c, h) : `<h2 class="head">${esc(c.title)}</h2>`;
       html[c.slot] += `<section class="sec sec-${c.key.replace(/:.*/, "")}" data-sec="${esc(c.key)}">${head}${inner}</section>`;
     }
@@ -335,6 +345,10 @@
     .doc a { color: inherit; text-decoration: none; }
     .doc li, .doc .keep { break-inside: avoid; }
     .doc .head { break-after: avoid; }
+    .doc p.text + p.text { margin-top: .75em; }
+    .doc .qr-code { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-basis: 100%; }
+    .doc .qr-code svg { width: 62px; height: 62px; flex: none; }
+    .doc .qr-code span { font-size: 9px; line-height: 1.3; opacity: .85; max-width: 90px; }   /* paragraphs of a text section (a cover letter) */
     .doc .ico { display: inline-block; vertical-align: middle; }
     .doc img.photo { display: block; object-fit: cover; }
     .doc.ph-round .photo { border-radius: 50%; }
@@ -376,6 +390,13 @@
     :where(.doc)::after { content: ""; inset: 0; z-index: -2; background: var(--paper, #fff); }
     :where(.doc) .col { padding-block: var(--mg); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
     :where(.doc) .photo.initials { display: grid; place-items: center; font-family: var(--font-head); font-weight: 600; letter-spacing: .04em; }
+    /* header styles a design can offer (options.header) for its .top block */
+    .doc.hd-center .top { display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .doc.hd-center .top > * { justify-content: center; text-align: center; }
+    .doc.hd-band .top { background: var(--accent); padding: 20px 24px; border-radius: 8px; border: 0; }
+    .doc.hd-band .top, .doc.hd-band .top * { color: #fff !important; border-color: rgb(255 255 255 / .45) !important; }
+    .doc.hd-band .top .ico { opacity: .9; }
+    .doc.hd-rule .top { border: 0; padding-bottom: 14px; box-shadow: inset 0 -3px 0 var(--accent); }
   `;
 
   /* The font pairs a copy can choose instead of its template's own. */
@@ -390,6 +411,26 @@
     garamond: { name: "EB Garamond", head: "EB Garamond", body: "EB Garamond" },
     source: { name: "Source Serif", head: "Source Serif 4", body: "Source Serif 4" },
   };
+
+  /* Paper tones (design.tone): the page behind the design. Light enough that every design's text keeps its contrast. */
+  const TONES = {
+    white: { name: "White", paper: "#ffffff" },
+    ivory: { name: "Ivory", paper: "#fbf8f1" },
+    mist: { name: "Mist", paper: "#f5f7fa" },
+    sage: { name: "Sage", paper: "#f4f7f2" },
+    blush: { name: "Blush", paper: "#fcf6f4" },
+  };
+  /* Colour themes: an accent and a paper tone that go together (the studio's one-tap looks). */
+  const THEMES = [
+    { id: "navy", name: "Navy", accent: "#1e3a5f", tone: "white" },
+    { id: "ocean", name: "Ocean", accent: "#0e7490", tone: "mist" },
+    { id: "forest", name: "Forest", accent: "#2f5d46", tone: "sage" },
+    { id: "wine", name: "Wine", accent: "#7f1d1d", tone: "ivory" },
+    { id: "rose", name: "Rose", accent: "#9f3a50", tone: "blush" },
+    { id: "ink", name: "Ink", accent: "#111827", tone: "white" },
+    { id: "royal", name: "Royal", accent: "#2b3a8f", tone: "ivory" },
+    { id: "copper", name: "Copper", accent: "#9a4a12", tone: "ivory" },
+  ];
 
   const templates = {};
   const sheets = new WeakMap();       // document or shadow root -> {sheet, key}
@@ -434,13 +475,23 @@
         @page { size: ${L.paper.size}; margin: ${MARGIN}px 0 ${MARGIN}px 0; }
         @page :first { margin-top: 0; }`}
         :host { all: initial; display: block; }
-        .doc { width: ${width}px; ${def.frame ? "" : `min-height: ${Math.floor(L.first) - 2}px; background: #fff;`} }
+        .doc { width: ${width}px; ${def.frame ? "" : `min-height: ${Math.floor(L.first) - 2}px; background: var(--paper, #fff);`} }
+        .doc.fonted, .doc.fonted :not(svg, path, .ico) { font-family: var(--font-body) !important; }
+        .doc.fonted :is(h1, h2, h3, h4, .name, .head) { font-family: var(--font-head) !important; }
         ${mode === "print" ? `.doc { zoom: ${L.zoom}; }` : ""}
       `);
       s.key = key;
     }
     const font = FONTS[design.font] || def.fonts || {};
-    el.className = "doc tpl-" + def.id + (mode === "print" ? " print" : "") + (["round", "square", "soft"].includes(design.photoShape) ? " ph-" + design.photoShape : "");
+    const opt = def.options || {}, hd = (opt.header || []).some((o) => o[0] === design.header) ? " hd-" + design.header : "";
+    el.className = "doc tpl-" + def.id + (mode === "print" ? " print" : "") + (["round", "square", "soft"].includes(design.photoShape) ? " ph-" + design.photoShape : "") +
+      hd + (opt.swap && design.swap ? " swap" : "") + (!def.frame && FONTS[design.font] ? " fonted" : "");
+    if (TONES[design.tone] && design.tone !== "white") el.style.setProperty("--paper", TONES[design.tone].paper);
+    else el.style.removeProperty("--paper");
+    if (mode === "print" && root === document) {          // the margins of a printed v1 page take the tone too
+      const tone = TONES[design.tone] && design.tone !== "white" ? TONES[design.tone].paper : "";
+      document.documentElement.style.background = document.body.style.background = tone;
+    }
     el.style.setProperty("--accent", design.accent || def.accent || "#2563eb");
     el.style.setProperty("--font-head", `"${font.head || "Inter"}", sans-serif`);
     el.style.setProperty("--font-body", `"${font.body || "Inter"}", sans-serif`);
@@ -460,8 +511,14 @@
     try {
       place(el, def.frame ? compose(def, r, design) : def.render(r, h));
       if (!def.frame) extras(el, def, r, design);
+      if (design.qr === true) qr(el, r.basics);
     } finally { ctx = {}; }
     if (def.frame && mode !== "print") fill(el, L);
+    else if (mode !== "print") {                          // a v1 page's own height, under the one-page minimum
+      el.style.minHeight = "0px";
+      el._tall = el.offsetHeight;
+      el.style.minHeight = "";
+    }
     return L;
   }
 
@@ -486,6 +543,37 @@
     el.replaceChildren(t.content);
   }
 
+  /* W4: the link a QR code on the page opens (design.qr): the website, else LinkedIn, else the first profile. */
+  function qrLink(b) {
+    const ps = arr(b.profiles).filter((p) => p && p.url);
+    const p = ps.find((x) => /linkedin/i.test(x.network || x.url)) || ps[0];
+    if (b.url) return { url: href(b.url), say: "my website" };
+    return p ? { url: href(p.url), say: "my " + (p.network || "profile") } : null;
+  }
+  /* A QR code under the contact details: placed after the rows that hold the email and phone links, in every design
+   * that links them (most do). Drawn as one SVG path of the code's dark squares, black on white so it scans. */
+  function qr(el, b) {
+    const link = qrLink(b), make = typeof window !== "undefined" && window.qrcode;
+    if (!link || !make) return;
+    const anchors = [...el.querySelectorAll('a[href^="mailto:"], a[href^="tel:"]')];
+    if (!anchors.length) return;
+    let box = anchors[0].parentElement;
+    while (box && box !== el && !anchors.every((a) => box.contains(a))) box = box.parentElement;
+    if (anchors.length === 1 && box && box.parentElement && box.parentElement !== el) box = box.parentElement.parentElement || box;
+    if (!box) return;
+    const q = make(0, "M");
+    q.addData(link.url);
+    q.make();
+    const n = q.getModuleCount();
+    let d = "";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 2} ${y + 2}h1v1h-1z`;
+    const node = document.createElement("div");
+    node.className = "qr-code keep";
+    node.innerHTML = `<svg viewBox="0 0 ${n + 4} ${n + 4}" shape-rendering="crispEdges" aria-hidden="true"><rect width="${n + 4}" height="${n + 4}" fill="#fff"/><path fill="#000" d="${d}"/></svg><span>Scan for ${esc(link.say)}</span>`;
+    box.append(node);
+    try { if (getComputedStyle(box).textAlign === "center") node.style.justifyContent = "center"; } catch (e) { /* not laid out */ }
+  }
+
   /* A v1 template draws a fixed set of sections (the first seven). Anything else the resume holds
    * (awards, volunteering, references, interests, personal details, a declaration, sections of the
    * person's own) is added at the end of its main column, dressed like the template's own sections:
@@ -493,7 +581,7 @@
   const V1_DRAWS = new Set(["summary", "contact", "work", "education", "skills", "projects", "certificates", "languages"]);
   function extras(el, def, r, design) {
     const wanted = plan({ slots: { main: [] }, titles: def.titles }, r, design).filter((c) => !V1_DRAWS.has(c.key));
-    const parts = wanted.map((c) => [c, body({}, r, c)]).filter(([, inner]) => inner && inner.trim());
+    const parts = wanted.map((c) => [c, body({}, r, c)]).filter(([, inner]) => inner && hasContent(inner));
     if (!parts.length) return;
     // the main column: of the columns holding headings (h2 or class "head"), the one with the most text
     const heads = [...el.querySelectorAll("h2, .head")].filter((n) => !n.parentElement.closest("h2, .head"));
@@ -503,7 +591,10 @@
       const col = (wrapOf(hd) || hd).parentElement;
       if (col.textContent.length > most) { most = col.textContent.length; column = col; head = hd; }
     }
-    const wrap = head && wrapOf(head);
+    // a two-column v1 design names its main column (def.main): a page with little in it (a cover letter) stays there
+    const pinned = def.main && el.querySelector(def.main);
+    if (pinned && pinned !== column) { column = pinned; head = heads.find((hd) => pinned.contains(hd)) || head; }
+    const wrap = head && pinned && !pinned.contains(head) ? null : head && wrapOf(head);
     const html = parts.map(([c, inner]) => {
       let hd = `<h2 class="head">${esc(c.title)}</h2>`;
       if (head) {                                  // the template's own heading, with this title in it
@@ -539,6 +630,7 @@
   function fill(el, L) {
     el.style.minHeight = "";
     const tall = el.offsetHeight;
+    el._tall = tall;                                     // what the content needs (the fill meter reads it)
     if (!tall) return;
     const pages = tall <= L.page + 1 ? 1 : 1 + Math.ceil((tall - L.margin / L.zoom - L.first - 1) / L.next);
     el.style.minHeight = Math.floor(L.first + (pages - 1) * L.next + L.margin / L.zoom) + "px";
@@ -557,6 +649,6 @@
 
   window.Resume = {
     template(def) { templates[def.id] = def; },
-    templates, render, mount, layout, tidy, h, SECTIONS, FONTS, keysOf, plan, width: widthOf,
+    templates, render, mount, layout, tidy, h, SECTIONS, FONTS, TONES, THEMES, keysOf, plan, width: widthOf,
   };
 })();

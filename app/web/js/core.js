@@ -61,6 +61,7 @@
     left: '<path d="M19 12H5m0 0 6-6m-6 6 6 6"/>',
     right: '<path d="M5 12h14m0 0-6-6m6 6-6 6"/>',
     download: '<path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.4 7.6 4.4"/>',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
     palette: '<path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4Z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.5" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
     more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
@@ -126,7 +127,7 @@
   const iconBtn = (ico, title, onclick, cls) => el("button.icon-btn" + dots(cls),
     { type: "button", on: { click: onclick }, attrs: { title, "aria-label": title } }, icon(ico));
   /* The way to 7xjobs.com, the owner's job site: one quiet link at the end of every top bar. */
-  const jobsLink = () => el("a.jobs-link", { href: RS.PUBLIC ? "/" : "https://7xjobs.com/", target: RS.PUBLIC ? null : "_blank", rel: "noopener",
+  const jobsLink = () => el("a.jobs-link", { href: RS.ANDROID ? "https://7xjobs.com/" : RS.PUBLIC ? "/" : "https://7xjobs.com/", target: RS.PUBLIC ? null : "_blank", rel: "noopener",
     on: { click: () => RS.count("rjobs") },
     attrs: { title: "7xjobs: jobs in India, straight from the company (opens in a new tab)", "aria-label": "Find jobs on 7xjobs (opens in a new tab)" } },
     el("span.jl-i", {}, icon("briefcase")),
@@ -142,17 +143,18 @@
   /* The light/dark switch for menus (js/theme.js; the same choice as 7xjobs). */
   const themeItem = () => (window.RSTheme ? { label: RSTheme.light() ? "Dark look" : "Light look", icon: RSTheme.light() ? "moon" : "sun",
     fn: () => RSTheme.set(!RSTheme.light()) } : null);
-  /* A resume's PDF: from the home server, or (public builder) printed from what is on this device. */
-  async function pdfOf(id, view) {
+  /* A resume's PDF: from the home server, or (public builder) printed from what is on this device. In the app
+   * the phone makes it and saves it to Downloads, opens it (view) or offers the share sheet (share). */
+  async function pdfOf(id, view, share) {
     if (!RS.PUBLIC) {
       if (view) open(`api/resumes/${id}/pdf?view=1`, "_blank"); else location.href = `api/resumes/${id}/pdf`;
       return;
     }
-    const win = view ? open("about:blank", "_blank") : null;      // opened now, while it is still a click
+    const win = view && !RS.ANDROID ? open("about:blank", "_blank") : null;      // opened now, while it is still a click
     try {
       const doc = S.doc && S.doc.id === id ? S.doc : await api("resumes/" + id);
       toast("Making your PDF…");
-      await RS.devicePdf(doc, win);
+      await RS.devicePdf(doc, RS.ANDROID ? (share ? "share" : view ? "view" : "save") : win);
     } catch (err) {
       if (win) win.close();
       toast("Couldn’t make the PDF: " + err.message);

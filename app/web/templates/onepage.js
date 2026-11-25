@@ -8,6 +8,7 @@ Resume.template({
   tags: ["simple", "compact"], ats: "medium", example: "engineer",
   slots: { main: ["summary", "work", "projects", "volunteer"], side: ["skills", "education", "certificates", "languages", "awards", "interests"] },
   own: ["contact"], titles: { summary: "Profile" },
+  options: { swap: true },
   css: `
     .doc { font-size: 11.2px; line-height: 1.42; color: #1f2933; }
     .page { padding-inline: calc(40px * var(--pad)); }
@@ -38,6 +39,8 @@ Resume.template({
     .side .item { margin-top: 5px; }
     .side .row1, .side .row2 { display: block; }
     .side .when { display: block; }
+    .doc.swap .cols { grid-template-columns: 232px 1fr; }
+    .doc.swap .cols > .side { order: -1; border-left: 0; padding-left: 0; border-right: 1px solid #d1d5db; padding-right: 20px; }
   `,
   draw: {
     languages(r, h) { return r.languages.map((l) => `<div>${h.esc(l.language)}${l.fluency ? ` <span class="where">(${h.esc(l.fluency.toLowerCase())})</span>` : ""}</div>`).join(""); },

@@ -57,10 +57,25 @@
   }
 
   /* Write the order down, so it can be changed: every section this version shows gets a line. */
+  /* (2026-11-23) A version with no order of its own starts from the order its design draws, so renaming, hiding or
+   * moving one section leaves the others where they were (it used to take the editor's rail order). */
   function listed() {
-    const d = S.doc.design, keys = ["summary", "contact"].concat(railKeys());
-    d.sections = keys.map((key) => pref(key) || { key });
-    return d.sections;
+    const d = S.doc.design, def = tplDef(d.template), keys = ["summary", "contact"].concat(railKeys());
+    let cur = Array.isArray(d.sections) && d.sections.length ? d.sections.slice() : null;
+    if (!cur) {
+      cur = def.frame ? Resume.plan(def, Resume.tidy(S.doc.resume), Object.assign({}, d, { sections: [] }))
+        .filter((c) => keys.includes(c.key)).map((c) => ({ key: c.key })) : [];
+    }
+    for (const k of keys) if (!cur.some((x) => x.key === k)) cur.push(pref(k) || { key: k });
+    d.sections = cur;
+    return cur;
+  }
+  /* The same order without writing it down (the design studio shows it). */
+  function pageOrder() {
+    const d = S.doc.design, had = d.sections;
+    const out = listed().map((x) => Object.assign({}, x));
+    if (had === undefined) delete d.sections; else d.sections = had;
+    return out;
   }
   const ensure = (key) => { const all = listed(); if (!all.some((s) => s.key === key)) all.push({ key }); };
   function setOrder(keys) {
@@ -68,6 +83,26 @@
     S.doc.design.sections = ["summary", "contact"].concat(keys).filter((k) => by.has(k)).map((k) => by.get(k));
     changed();
     if (!tplDef(S.doc.design.template).frame) toast("This design keeps its own order. Newer designs follow yours.");
+  }
+  /* Move a section on the page (W1: dragged on the preview, or the studio's list): before or after `target`,
+   * into column `slot` when given. Profile and Contact move too in the designs that let them. */
+  function moveSection(key, target, after, slot) {
+    const all = listed(), def = tplDef(S.doc.design.template);
+    let i = all.findIndex((s) => s.key === key);
+    if (i < 0) { all.push({ key }); i = all.length - 1; }
+    const [s] = all.splice(i, 1);
+    let j = target ? all.findIndex((x) => x.key === target) : -1;
+    j = j < 0 ? all.length : j + (after ? 1 : 0);
+    all.splice(j, 0, s);
+    S.doc.design.sections = all;
+    if (slot && def.slots) {
+      const names = Object.keys(def.slots), home = names.find((n) => def.slots[n].includes(key)) || def.rest || names[names.length - 1];
+      const place = Object.assign({}, S.doc.design.place);
+      if (slot === home) delete place[key]; else place[key] = slot;
+      if (Object.keys(place).length) S.doc.design.place = place; else delete S.doc.design.place;
+    }
+    changed();
+    RS.renderRail();
   }
   function patch(key, change) {
     const s = listed().find((x) => x.key === key);
@@ -187,5 +222,5 @@
     ],
   });
 
-  Object.assign(RS, { META, CORE, railKeys, sectionOf, hasData, setOrder, addSection, sectionMenu, declarationPanel, customPanel, sectionPatch: patch });
+  Object.assign(RS, { META, CORE, railKeys, sectionOf, hasData, setOrder, moveSection, sectionList: listed, pageOrder, addSection, sectionMenu, declarationPanel, customPanel, sectionPatch: patch });
 })();

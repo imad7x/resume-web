@@ -7,6 +7,7 @@ Resume.template({
   tags: ["simple", "ats"], ats: "high", example: "nurse",
   slots: { main: ["summary", "certificates", "work", "education", "skills", "awards", "languages", "volunteer", "references"] },
   own: ["contact"], titles: { summary: "Profile", certificates: "Licences and registrations", work: "Clinical experience", skills: "Clinical skills" },
+  options: { header: [["center", "Centred"], ["band", "Colour band"], ["rule", "Thick rule"]] },
   css: `
     .doc { font-size: 12.3px; line-height: 1.5; color: #1b2a2a; }
     .page { padding-inline: calc(52px * var(--pad)); }

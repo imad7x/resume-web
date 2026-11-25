@@ -8,6 +8,7 @@ Resume.template({
   tags: ["simple", "india", "student"], ats: "high", example: "fresher",
   slots: { main: ["summary", "education", "work", "projects", "skills", "awards", "certificates", "personal", "declaration"] },
   own: ["contact"], titles: { summary: "Career objective", work: "Internships and experience", skills: "Technical skills", awards: "Achievements" },
+  options: { header: [["center", "Centred"], ["band", "Colour band"], ["rule", "Thick rule"]] },
   css: `
     .doc { font-size: 12.2px; line-height: 1.5; color: #1f2430; }
     .page { padding-inline: calc(52px * var(--pad)); }

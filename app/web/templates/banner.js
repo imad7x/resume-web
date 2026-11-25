@@ -4,6 +4,7 @@ Resume.template({
   id: "banner",
   tags: ["simple"], ats: "high", example: "engineer",
   name: "Banner",
+  main: ".main",               // the main column (render.js extras: added sections go here)
   description: "Bold colour band on top, skill tags in a side column",
   width: 794,
   accent: "#0e7490",

@@ -44,7 +44,7 @@
       title,
       el("span.status.ok#status", { text: "Saved" }),
       el("span.spacer"),
-      el("span.undo-pair.hide-narrow", {},
+      el("span.undo-pair", {},
         iconBtn("undo", "Undo (Ctrl+Z)", () => RS.undo()),
         iconBtn("redo", "Redo (Ctrl+Shift+Z)", () => RS.redo())),
       score,
@@ -58,10 +58,15 @@
         { label: "Design", icon: "palette", fn: () => RS.openDesign() },
         { label: "Check this resume", icon: "gauge", fn: () => RS.openScore() },
         { label: "Job match", icon: "target", fn: () => RS.openMatch() },
+        { label: "Cover letter", icon: "file", fn: () => RS.openLetter() },
+        { label: "Tailor to a job", icon: "copy", fn: async () => { await flush(); RS.tailorDialog(null, doc.id); } },
         { label: "History", icon: "history", fn: RS.openHistory },
         "-",
-        { label: "Open PDF in a new tab", icon: "eye", fn: async () => { await flush(); RS.pdfOf(doc.id, true); } },
+        { label: RS.ANDROID ? "Open PDF" : "Open PDF in a new tab", icon: "eye", fn: async () => { await flush(); RS.pdfOf(doc.id, true); } },
+        RS.ANDROID ? { label: "Share PDF", icon: "share", fn: async () => { await flush(); RS.pdfOf(doc.id, false, true); } } : null,
         { label: "Duplicate", icon: "copy", fn: async () => { await flush(); duplicate({ id: doc.id }); } },
+        { label: "Download Word (.docx)", icon: "file", fn: async () => { await flush(); RS.downloadDocx(doc); } },
+        { label: "What a robot reads", icon: "eye", fn: () => RS.openRobot() },
         { label: "Export JSON", icon: "file", fn: () => exportJson(doc) },
         "-",
         RS.themeItem(),
@@ -97,7 +102,9 @@
     // the home screen's "Resume check" and "Change design" tiles open the editor with that drawer
     const then = RS.afterOpen;
     RS.afterOpen = null;
-    if (then) requestAnimationFrame(() => (then === "check" ? RS.openScore() : then === "match" ? RS.openMatch() : RS.openDesign()));
+    RS.onEditorOpen(doc);
+    if (then) requestAnimationFrame(() => (then === "check" ? RS.openScore() : then === "match" ? RS.openMatch()
+      : then === "letter" ? RS.openLetter() : RS.openDesign()));
   }
 
   /* The rail: Profile, then this version's sections (drag to reorder), then "Add section". */

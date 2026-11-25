@@ -12,11 +12,15 @@
     await flush();
     const m = /^#\/r\/([a-z0-9]+)/.exec(location.hash);
     if (m) return openResume(m[1]);
+    /* W3: #/tailor/<7xjobs job slug> (7xjobs' "Tailor my resume"), #/tailor (paste a job) */
+    const t = /^#\/tailor(?:\/([a-z0-9-]+))?/.exec(location.hash);
+    if (t) history.replaceState(null, "", location.pathname + location.search + "#/");
     S.doc = null;
     S.viewing = null;
     S.pv = null;
     await refreshLibrary();
     swap(renderLibrary);
+    if (t) t[1] ? RS.tailorFromLink(t[1]) : RS.tailorDialog(null);
   }
   addEventListener("hashchange", route);
 

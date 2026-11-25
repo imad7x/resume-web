@@ -7,6 +7,7 @@ Resume.template({
   tags: ["photo", "sidebar"], ats: "medium", example: "creative", skills: "lines",
   slots: { side: ["contact", "education", "references", "languages"], main: ["summary", "work", "skills", "projects"] },
   titles: { work: "Work experience" },
+  options: { swap: true },
   css: `
     .doc { display: flex; font-size: 11.8px; line-height: 1.6; color: #3b3f46; }
     .doc::before { content: ""; top: 0; bottom: 0; left: 0; width: 34.5%; background: var(--accent); }
@@ -38,6 +39,9 @@ Resume.template({
     .sec-skills .plain { columns: 2; column-gap: 28px; }
     .sec-skills .plain li { margin-bottom: calc(6px * var(--sp)); break-inside: avoid; }
     .sec-skills .grp b { margin-bottom: 4px; }
+    .doc.swap { flex-direction: row-reverse; }
+    .doc.swap::before { left: auto; right: 0; }
+    .doc.swap .side { padding-inline: calc(24px * var(--pad)) calc(30px * var(--pad)); }
   `,
   frame(r, h, slot) {
     const b = r.basics;

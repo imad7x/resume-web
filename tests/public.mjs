@@ -61,7 +61,7 @@ await step("history, delete, Deleted resumes, restore, backup file", async () =>
   await tab.js(`RS.device('resumes/${id}/delete', {})`);
   await tab.go("#/");
   await tab.wait("document.querySelector('.privacy')", "home");
-  await tab.click(".topbar .icon-btn");
+  await tab.click('.topbar .icon-btn[aria-label="More"]');
   await tab.wait("document.querySelector('.menu')", "the menu");
   await tab.js("[...document.querySelectorAll('.menu button')].find((b) => /Deleted resumes/.test(b.textContent)).click()");
   await tab.wait("document.querySelector('#dlg[open] .trash-list li')", "the deleted list");

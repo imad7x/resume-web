@@ -9,6 +9,9 @@
   const RS = window.RS = window.RS || {};
   const PUBLIC = document.documentElement.dataset.public === "1";
   RS.PUBLIC = PUBLIC;
+  /* The Android app (7xResume on Play) runs this same builder from its own files, with <html data-public="1"
+   * data-app="1">: its app/app.js answers the device calls from the phone (files, the PDF made on the phone). */
+  RS.ANDROID = PUBLIC && document.documentElement.dataset.app === "1";
   RS.count = () => {};
   if (!PUBLIC) return;
 
@@ -69,9 +72,15 @@
   const fail = (status, error, data) => { const e = new Error(error); e.status = status; e.data = Object.assign({ error }, data); throw e; };
   const copy = (x) => JSON.parse(JSON.stringify(x));
 
+  /* W3: what the home page needs to list a version made for a job (js/jobs.js). */
+  function jobOf(t) {
+    if (!t || !(t.role || t.company || t.slug)) return undefined;
+    return { role: t.role || "", company: t.company || "", slug: t.slug || "", status: t.status || "draft", sent: t.sent || "",
+      base: (t.base && t.base.id) || "" };
+  }
   function summary(doc) {
     const work = doc.resume.work || [];
-    return { id: doc.id, owner: ME.id, title: doc.title, updated: doc.updated, created: doc.created || doc.updated,
+    return { id: doc.id, job: jobOf(doc.target), owner: ME.id, title: doc.title, updated: doc.updated, created: doc.created || doc.updated,
       template: doc.design.template, name: (doc.resume.basics || {}).name || "",
       jobs: work.length, points: work.reduce((n, w) => n + (w.highlights || []).length, 0) };
   }
@@ -173,10 +182,16 @@
   }
 
   /* The PDF: the server prints the resume it is sent and keeps nothing. */
-  async function pdf(doc, win) {
+  async function printed(doc) {
     const res = await fetch("api/pdf", { method: "POST", headers: { "X-Resume": "1", "Content-Type": "application/json" },
-      body: JSON.stringify({ title: doc.title, design: doc.design, resume: doc.resume }) });
+      body: JSON.stringify({ title: doc.title, kind: doc.kind, design: doc.design, resume: doc.resume }) });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "could not print");
+    return res;
+  }
+  /* W4: the PDF's bytes, for "What a robot reads" (js/robot.js). */
+  const pdfBytes = async (doc) => (await printed(doc)).arrayBuffer();
+  async function pdf(doc, win) {
+    const res = await printed(doc);
     RS.count("rpdf", win ? "view" : "download");
     const blob = await res.blob();
     const name = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get("Content-Disposition") || "");
@@ -208,5 +223,5 @@
     return n;
   }
 
-  Object.assign(RS, { device, devicePdf: pdf, deviceBackup: backup, deviceRestore: restoreBackup });
+  Object.assign(RS, { device, devicePdf: pdf, pdfBytes, deviceBackup: backup, deviceRestore: restoreBackup });
 })();

@@ -168,7 +168,7 @@ def clean_design(design, base=None):
     if design.get("paper") in PAPERS:
         out["paper"] = design["paper"]
     # optional settings: the client sends the whole design, so one it leaves out goes back to the template's own
-    for key in list(RANGES) + list(CHOICES) + ["photo", "sections", "place"]:
+    for key in list(RANGES) + list(CHOICES) + ["photo", "qr", "sections", "place"]:
         out.pop(key, None)
     for key, (low, high) in RANGES.items():
         v = design.get(key)
@@ -179,6 +179,8 @@ def clean_design(design, base=None):
             out[key] = design[key]
     if design.get("photo") is False:
         out["photo"] = False
+    if design.get("qr") is True:
+        out["qr"] = True
     if isinstance(design.get("sections"), list):
         out["sections"] = []
         for sec in design["sections"][:60]:
@@ -355,10 +357,29 @@ def import_editor(src):
 
 
 # ------------------------------------------------------------------------- PDF
-def pdf_name(doc):
-    """'<Name> Resume.pdf'; the copy's own title stays out of it, it is a label for the library only."""
+_static = {}
+
+
+def static_file(full, public_index):
+    """A web file's bytes (index.html marked public) and its ETag, read once per version of the file."""
+    st = os.stat(full)
+    key = (full, st.st_mtime_ns, st.st_size, public_index)
+    hit = _static.get(key)
+    if hit:
+        return hit
+    with open(full, "rb") as f:
+        data = f.read()
+    if public_index:                             # the page keeps resumes on the device (js/store.js)
+        data = data.replace(b"<html ", b'<html data-public="1" ', 1)
+    hit = _static[key] = (data, '"' + hashlib.sha256(data).hexdigest()[:24] + '"')
+    return hit
+
+
+def pdf_name(doc, letter=False):
+    """'<Name> Resume.pdf' ('<Name> Cover letter.pdf' for a letter); the copy's own title stays out of it, it is a
+    label for the library only."""
     name = (doc["resume"].get("basics") or {}).get("name") or ""
-    return (re.sub(r'[\\/:*?"<>|]+', " ", name).strip() + " Resume").strip() + ".pdf"
+    return (re.sub(r'[\\/:*?"<>|]+', " ", name).strip() + (" Cover letter" if letter else " Resume")).strip() + ".pdf"
 
 
 def print_pdf(doc_id, template, paper, out):
@@ -588,11 +609,15 @@ class Handler(BaseHTTPRequestHandler):
                  ".webmanifest": "application/manifest+json", ".html": "text/html; charset=utf-8"}.get(
             os.path.splitext(full)[1]) or mimetypes.guess_type(full)[0] or "application/octet-stream"
         cache = "max-age=604800" if "/fonts/" in full else "no-cache"
-        with open(full, "rb") as f:
-            data = f.read()
-        if PUBLIC and rel == "index.html":       # the page keeps resumes on the device (js/store.js)
-            data = data.replace(b"<html ", b'<html data-public="1" ', 1)
-        return self.send(200, data, ctype, cache)
+        data, tag = static_file(full, PUBLIC and rel == "index.html")
+        # 2026-11-23: an ETag, so a returning browser gets "304 not modified" instead of the whole builder (~800 KB) again
+        if self.headers.get("If-None-Match") == tag:
+            self.send_response(304)
+            self.send_header("ETag", tag)
+            self.send_header("Cache-Control", cache)
+            self.end_headers()
+            return
+        return self.send(200, data, ctype, cache, extra={"ETag": tag})
 
     def body(self):
         length = int(self.headers.get("Content-Length") or 0)
@@ -646,7 +671,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             with counts_lock:
                 waiting[0] -= 1
-        name = pdf_name(doc)
+        name = pdf_name(doc, letter=body.get("kind") == "letter")
         ascii_name = name.encode("ascii", "replace").decode().replace("?", "_")
         return self.send(200, data, "application/pdf", extra={
             "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{urllib.parse.quote(name)}"})

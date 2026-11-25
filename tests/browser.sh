@@ -11,7 +11,7 @@ case "${1:-}" in
   start)
     docker rm -f "$NAME" >/dev/null 2>&1 || true
     docker run -d --name "$NAME" --cpus 1 --memory 1g --shm-size 256m --network host --user 1000:1000 \
-      -e HOME=/tmp resume:latest chromium-browser --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
+      -e HOME=/tmp 7xresume:latest chromium-browser --headless --no-sandbox --disable-gpu --disable-dev-shm-usage \
       --no-first-run --hide-scrollbars --user-data-dir=/tmp/profile \
       --remote-debugging-address=127.0.0.1 --remote-debugging-port=9333 about:blank >/dev/null
     for _ in 1 2 3 4 5 6 7 8 9 10; do

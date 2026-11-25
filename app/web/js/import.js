@@ -72,13 +72,26 @@
   const DATE_RE = new RegExp(`(?<![\\d/])(${DATE})(?![\\d/])`, "i");
   const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-  const BULLET_RE = /^\s*(?:[•◦▪▫▸►‣⁃∙●○■□◆◇➢➤➣✓✔✗→»·*]|[-–—](?=\s)|\(?\d{1,2}[.)](?=\s)|[a-z][.)](?=\s))\s*/;
+  /* Bullet glyphs. Word and PDF makers also draw them in symbol fonts: those come out as private-use characters
+   * (U+F0B7, U+F0A7, U+F0D8…) or, without a font map, as the Wingdings letters § Ø ü (2026-11-23, owner: imported
+   * points kept "an extra special character"). */
+  const GLYPHS = "•◦▪▫▸►‣⁃∙●○■□◆◇➢➤➣✓✔✗→»·*⦁⬤❖❑❒✦✧➔➜➞❯◼◾▶▷⮚⮞⇒";
+  const BULLET_RE = new RegExp(`^\\s*(?:[${GLYPHS}\\uE000-\\uF8FF]+|[§Øü](?=\\s)|[-–—](?=\\s)|\\(?\\d{1,2}[.)](?=\\s)|[a-z][.)](?=\\s)|o(?=\\s+\\p{Lu}))\\s*`, "u");
+  const GLYPH_RE = new RegExp(`^\\s*(?:[${GLYPHS}\\uE000-\\uF8FF–—-]|[§Øü](?=\\s))`, "u");
+  const ONE_GLYPH = new RegExp(`^(?:[${GLYPHS}\\uE000-\\uF8FF–-]+|[§Øü])$`, "u");
   const EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
   const PHONE_RE = /(?:\+\s?\d{1,3}[\s.-]?)?(?:\(\d{2,5}\)[\s.-]?)?\d[\d\s.-]{6,15}\d/;
   const URL_RE = /\b(?:https?:\/\/)?(?:www\.)?(?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|me|co|in|uk|ai|app|xyz|site|page|tech|info|blog|design|portfolio|us|ca|de|eu|au|so|gg|ly|sh|to|cc)\b(?:\/[^\s,|•·]*)?/i;
 
   // --------------------------------------------------------------- helpers
-  const clean = (s) => String(s || "").replace(/[   ]/g, " ").replace(/[​-‍﻿]/g, "")
+  /* A private-use character (an icon or a symbol-font bullet) never is text: at the start of a line it is a
+   * bullet, unless contact details follow (a phone or mail icon); anywhere else it goes. */
+  const CONTACTISH = /^(?:[+\d(]|\S+@|https?:|www\.|linkedin|github)/i;
+  const icons = (s) => s.replace(/^(\s*)[\uE000-\uF8FF]+\s*/, (m, sp, off, all) => {
+    const rest = all.slice(m.length);
+    return !rest ? "•" : CONTACTISH.test(rest) ? sp : sp + "• ";
+  }).replace(/[\uE000-\uF8FF]/g, "");
+  const clean = (s) => icons(String(s || "")).replace(/[   ]/g, " ").replace(/[​-‍﻿]/g, "")
     .replace(/[ \f\v]+/g, " ").replace(/ *\t */g, "\t").trim();
   const words = (s) => String(s).split(/\s+/).filter(Boolean);
   const letters = (s) => (String(s).match(/\p{L}/gu) || []).length;
@@ -513,7 +526,7 @@
         if (!it.text.trim()) { if (it.x1 - it.x0 >= Math.max(r.size * 0.2, singles ? fake * 1.6 : 0)) space = true; continue; }
         const gap = cur ? it.x0 - cur.x1 : 0;
         const ratio = cur ? Math.max(it.size, cur.size) / Math.min(it.size, cur.size) : 1;
-        const glyph = cur && /^[•◦▪▸►‣●○■◆➢➤✓✔·*–-]$/.test(cur.text.trim());
+        const glyph = cur && ONE_GLYPH.test(cur.text.trim());
         if (cur && ((gap < it.size * 1.6 && ratio < 1.45) || glyph)) {
           const sp = space || gap > it.size * (singles ? 0.5 : 0.12);
           cur.text += (sp && !/\s$/.test(cur.text) && !/^\s/.test(it.text) ? " " : "") + it.text;
@@ -595,7 +608,7 @@
     const out = [];
     for (const l of lines) {
       const glyph = BULLET_RE.exec(l.text);
-      if (glyph && /^\s*[•◦▪▸►‣●○■◆➢➤✓✔·*–—-]/.test(l.text)) { l.bullet = true; l.text = l.text.slice(glyph[0].length); }
+      if (glyph && GLYPH_RE.test(l.text)) { l.bullet = true; l.text = l.text.slice(glyph[0].length); }
       const prev = out[out.length - 1];
       if (prev && prev.text && l.text && canJoin(prev, l)) {
         prev.text = /[\p{L}]-$/u.test(prev.text) || l.glue ? prev.text + l.text : prev.text + " " + l.text;
@@ -807,8 +820,15 @@
   /* Move a leading bullet character into the bullet flag. */
   function bulletGlyphs(lines) {
     for (const l of lines) {
-      const m = BULLET_RE.exec(l.text);
-      if (m && (m[0].trim().length === 1 || /^\s*\(?\d{1,2}[.)]\s/.test(m[0]) && l.text.length > 25) && !/^[a-z][.)]\s/i.test(m[0])) {
+      // a line may carry two glyphs ("• ▪ text", or a Word list item that also starts with "•"): drop them all
+      for (let i = 0; i < 3; i++) {
+        const m = BULLET_RE.exec(l.text);
+        if (!m) break;
+        const g = m[0].trim();
+        const ok = (GLYPH_RE.test(m[0]) && g.length >= 1 && !/^[a-z][.)]$/i.test(g)) ||
+          (/^\(?\d{1,2}[.)]$/.test(g) && l.text.length > 25 && i === 0) ||
+          (g === "o" && l.text.length > 20);
+        if (!ok) break;
         l.bullet = true;
         l.text = l.text.slice(m[0].length);
       }
@@ -852,6 +872,15 @@
     const lines = await ocrCanvas(canvas);
     if (lines.length < 3) throw new Error("No text found in that picture. Try a sharper photo, straight on, in good light.");
     return lines;
+  }
+
+  /* W4: one or more photos of a paper resume (its pages, in order), read on the phone. */
+  async function readPhotos(files) {
+    let lines = [];
+    for (const f of files) lines = lines.concat(await ocrImage(f));
+    const extra = { ocr: true };
+    const resume = parse(lines, extra);
+    return { resume, report: report(resume, files.length > 1 ? files.length + " photos" : "photo", extra) };
   }
 
   // ------------------------------------------------------------------ parse
@@ -1380,5 +1409,5 @@
   }
 
   root.Importer = { read, readPdf, parse, layoutLines, toRows, findGutter, textLines, htmlLines, docxLines, unzip, takeDates, parseDate, titleCase, report,
-    setPdfjs(lib) { pdfjs = lib; }, _readPdf: readPdf };
+    setPdfjs(lib) { pdfjs = lib; }, _readPdf: readPdf, loadPdfjs, readPhotos };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -8,7 +8,11 @@
   } = RS;
 
   // ------------------------------------------------------------------- home
-  const brand = () => el("a.brand", { href: "#/" }, el("span.mark", {}, icon("logo")), el("span.brand-name", { text: APP }));
+  // 2026-11-23 (owner): on 7xjobs.com the library's logo leads back to the job search (the library is this page
+  // already); in the editor the logo still opens the library. The Android app keeps it in the app.
+  const brand = () => el("a.brand", RS.PUBLIC && !RS.ANDROID ? { href: "/", on: { click: () => RS.count("rjobs") },
+    attrs: { title: "Back to the job search on 7xjobs", "aria-label": `${APP}, part of 7xjobs: back to the job search` } } : { href: "#/" },
+  el("span.mark", {}, icon("logo")), el("span.brand-name", { text: APP }));
   const thumbs = new Map();     // id -> {updated, doc}
   const docOf = (r) => {
     const cached = thumbs.get(r.id);
@@ -81,13 +85,24 @@
             !S.lib.people.length ? btn("Add a person", "primary big", addPerson, "user") : null,
             S.lib.people.length ? btn("New resume", "primary big", newResume, "plus") : null,
             S.lib.people.length ? btn("Import a file", "big on-dark", importFile, "upload", "Your resume as a PDF or Word file (also .odt, .txt, JSON Resume)") : null),
-          RS.PUBLIC ? el("p.privacy", {}, icon("lock"), "Your resumes stay in this browser. A PDF is printed on our server and not kept.") : null),
+          RS.PUBLIC ? el("p.privacy", {}, icon("lock"), RS.ANDROID ? "Your resumes stay on this phone. The PDF is made on the phone too."
+            : "Your resumes stay in this browser. A PDF is printed on our server and not kept.") : null),
         el("div.hero-desk", { attrs: { "aria-hidden": "true" } }, sheet(".back", back), sheet(".front", front))));
 
+    // W2: the designs drawn with your own latest resume (or the made-up people, as before)
+    let galWho = latest && RS.prefs.get("galWho") !== "examples" ? "mine" : "examples", mineDoc = null;
     const g = S.lib.people.length ? RS.gallery({
-      content: (t) => ex(t.example || "engineer", t.id),
+      content: (t) => (galWho === "mine" && mineDoc
+        ? { resume: mineDoc.resume, design: Object.assign({}, mineDoc.design, { template: t.id }) }
+        : ex(t.example || "engineer", t.id)),
       pick: (t) => designDialog(t),
     }) : null;
+    const whoSeg = el("div.seg", { attrs: { role: "group", "aria-label": "Show the designs with" } });
+    const drawWho = () => whoSeg.replaceChildren(...[["mine", "My resume"], ["examples", "Examples"]].map(([v, label]) =>
+      el("button" + (galWho === v ? ".on" : ""), { type: "button", text: label, attrs: { "aria-pressed": String(galWho === v) },
+        on: { click: () => { galWho = v; RS.prefs.set("galWho", v); drawWho(); g.refresh(true); } } })));
+    drawWho();
+    if (latest && g) docOf(latest).then((d) => { mineDoc = d; if (galWho === "mine") g.refresh(true); }).catch(() => {});
     $app.replaceChildren(hero,
       el("main.lib", {},
         latest ? el("section.lib-sec.now", {}, continueCard(latest), quickTiles(latest, nTpl)) : null,
@@ -96,9 +111,11 @@
             el("p", { text: mine.length === 1 ? "1 version" : mine.length + " versions" })),
             S.lib.trash ? btn(`Deleted (${S.lib.trash})`, "ghost small lib-trash", trashDialog, "trash", "Restore a deleted resume") : null),
           el("div.cards", {}, mine.map(card))) : null,
+        RS.applications(),
         g ? el("section.lib-sec#designs", {},
           el("div.lib-head", {}, el("div", {}, el("h2", { text: "Start from a design" }),
             el("p", { text: `${nTpl} layouts` }))),
+          latest ? el("div.gal-who", {}, el("span", { text: "Show them with" }), whoSeg) : null,
           g.node) : null));
   }
 
@@ -151,6 +168,7 @@
       el("div.card-body", {},
         el("div.card-title", { text: r.title }),
         el("div.card-meta", { text: `${def.name} · edited ${ago(r.updated)}` }),
+        r.job ? el("div.card-job", {}, icon("target"), el("span", { text: RS.jobName(r.job) + " · " + RS.statusName(r.job.status) })) : null,
         scoreChip(doc, ".card-score")),
       el("div.card-actions", {},
         btn("Edit", "small soft", open, "edit"),
@@ -221,6 +239,7 @@
     const others = S.lib.people.filter((p) => p.id !== r.owner);
     menu(anchor, [
       { label: "Duplicate", icon: "copy", fn: () => duplicate(r) },
+      RS.ANDROID ? { label: "Share PDF", icon: "share", fn: () => RS.pdfOf(r.id, false, true) } : null,
       { label: "Rename", icon: "edit", fn: async () => {
         const title = await promptBox("Rename resume", "Name", r.title);
         if (!title) return;
@@ -228,6 +247,7 @@
         await api("resumes/" + r.id, { rev: doc.rev, title });
         await RS.refreshLibrary(); renderLibrary();
       } },
+      { label: "Download Word (.docx)", icon: "file", fn: async () => RS.downloadDocx(await api("resumes/" + r.id)) },
       { label: "Export JSON", icon: "file", fn: async () => exportJson(await api("resumes/" + r.id)) },
       others.length ? "-" : null,
       others.length ? { label: "Move to" } : null,
@@ -369,11 +389,36 @@
       okLabel: "Check it now", cancelLabel: false });
   }
 
-  function importFile() {
-    const input = el("input", { type: "file", attrs: { accept: ".pdf,.docx,.odt,.rtf,.txt,.md,.json,.html,.htm,application/pdf,application/json,text/html,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" } });
+  /* W4, in the app: a file, or photos of a paper resume (read on the phone by its text recognition). */
+  function importChoice() {
+    const pick = (kind) => () => { $dlg.close(); importFile(kind); };
+    const row = (ic, title, about, fn) => el("button.choice-btn", { type: "button", on: { click: fn } }, icon(ic),
+      el("span", {}, el("b", { text: title }), el("small", { text: about })));
+    dialog({ title: "Import your resume", body: el("div.choice-list", {},
+      row("file", "A file", "PDF or Word (also .odt, .rtf, .txt, JSON Resume)", pick("file")),
+      row("image", "Take a photo", "Of a printed resume: flat, straight on, in good light", pick("camera")),
+      row("image", "Pick photos", "One per page, in order", pick("photo"))), cancelLabel: "Cancel" });
+  }
+
+  function importFile(kind) {
+    if (RS.ANDROID && !["file", "photo", "camera"].includes(kind)) return importChoice();
+    const photos = kind === "photo" || kind === "camera";
+    const input = el("input", { type: "file", attrs: photos ? { accept: "image/*", multiple: kind === "photo" ? "" : null, capture: kind === "camera" ? "environment" : null }
+      : { accept: ".pdf,.docx,.odt,.rtf,.txt,.md,.json,.html,.htm,application/pdf,application/json,text/html,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" } });
     input.addEventListener("change", async () => {
       const f = input.files[0];
       if (!f) return;
+      if (photos) {
+        try {
+          toast("Reading the photo" + (input.files.length > 1 ? "s" : "") + "…");
+          const out = await window.Importer.readPhotos([...input.files]);
+          if (!out.report || out.report.empty) throw new Error("no roles, education or skills found. Try a sharper photo, straight on.");
+          const doc = await api("resumes", { owner: S.person, title: "From a photo", resume: out.resume });
+          location.hash = "#/r/" + doc.id;
+          importReport(out.report, input.files.length > 1 ? input.files.length + " photos" : "photo");
+        } catch (err) { toast("Couldn’t import: " + err.message); }
+        return;
+      }
       try {
         const text = /\.(json|html?)$/i.test(f.name) ? await f.text() : "";
         let resume, design, report = null;

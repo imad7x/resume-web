@@ -4,6 +4,7 @@ Resume.template({
   id: "creative",
   tags: ["photo", "creative"], ats: "low", example: "content",
   name: "Creative",
+  main: ".main",               // the main column (render.js extras: added sections go here)
   description: "Tinted side column with photo or initials, dotted career line",
   width: 794,
   accent: "#db2777",

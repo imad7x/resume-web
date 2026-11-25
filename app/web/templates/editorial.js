@@ -7,6 +7,7 @@ Resume.template({
   tags: ["photo", "creative"], ats: "low", example: "content", skills: "lines",
   slots: { main: ["work", "education", "certificates"], side: ["skills", "projects", "languages"] },
   own: ["summary", "contact"], rest: "main", titles: { projects: "Portfolio" },
+  options: { swap: true },
   css: `
     .doc { --paper: #e2e3e5; font-size: 12px; line-height: 1.55; color: #26262a; }
     .page { padding-inline: calc(44px * var(--pad)); }
@@ -36,6 +37,7 @@ Resume.template({
     .side li { margin-top: calc(5px * var(--sp)); }
     .side .t { display: block; }
     .side .item { margin-top: calc(10px * var(--sp)); }
+    .doc.swap .cols { flex-direction: row-reverse; }
   `,
   frame(r, h, slot) {
     const b = r.basics, words = b.name.split(/\s+/), last = words.pop() || "";

@@ -6,3 +6,6 @@
 __pycache__/
 *.pyc
 /tests/out/
+# W5: written at deploy by tools/app-manifest.py (signed), not code
+/app/web/app-manifest.json
+/app/web/app-manifest.sig
