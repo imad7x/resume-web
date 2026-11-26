@@ -86,7 +86,11 @@
             S.lib.people.length ? btn("New resume", "primary big", newResume, "plus") : null,
             S.lib.people.length ? btn("Import a file", "big on-dark", importFile, "upload", "Your resume as a PDF or Word file (also .odt, .txt, JSON Resume)") : null),
           RS.PUBLIC ? el("p.privacy", {}, icon("lock"), RS.ANDROID ? "Your resumes stay on this phone. The PDF is made on the phone too."
-            : "Your resumes stay in this browser. A PDF is printed on our server and not kept.") : null),
+            : "Your resumes stay in this browser. A PDF is printed on our server and not kept.") : null,
+          // 2026-11-26 (owner): the way into the Android app's test on Google Play (7xjobs.com/android takes the
+          // Google account's address). Never inside the app itself.
+          RS.PUBLIC && !RS.ANDROID ? el("p.privacy.get-app", {}, icon("download"), el("span", {}, "7xResume for Android is in early testing. ",
+            el("a", { href: "/android?app=resume", text: "Join the test on Google Play" }))) : null),
         el("div.hero-desk", { attrs: { "aria-hidden": "true" } }, sheet(".back", back), sheet(".front", front))));
 
     // W2: the designs drawn with your own latest resume (or the made-up people, as before)

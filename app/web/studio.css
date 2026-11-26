@@ -726,6 +726,9 @@ body.editing .topbar { background: rgb(0 0 0 / .55); }
 /* ------------------------------------------------------- public builder (js/store.js) */
 .privacy { display: flex; align-items: center; gap: 8px; margin: 18px 0 0; font-size: 13px; color: var(--muted); }
 .privacy svg { width: 14px; height: 14px; flex: none; color: var(--ok); }
+.privacy.get-app { margin-top: 8px; }
+.privacy.get-app svg { color: var(--accent); }
+.privacy.get-app a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
 
 /* ---------------------------------------------------------------- light theme (follows 7xjobs, nobs:look)
  * 7xjobs' light sibling (its DESIGN.md v15): cool white paper with the same blue as ink. A faintly blue-grey
