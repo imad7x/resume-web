@@ -29,6 +29,13 @@
       const p = new URLSearchParams({ a, p: location.pathname, ret: seen && now - seen > 1800 ? "1" : "0",
         ph: matchMedia("(max-width: 719px)").matches ? "1" : "0" });
       if (s) p.set("s", s);
+      // 2026-12-02 (YouTube channel): 7xjobs.com/yt/resume lands here with src=yt.resume. Counted once with the
+      // first step as the referring site "youtube/resume" (like 7xjobs lib/ping.ts), then taken out of the address.
+      if (a === "ropen") {
+        const u = new URL(location.href), src = (u.searchParams.get("src") || "").toLowerCase().replace(/[^a-z0-9.-]/g, "").slice(0, 60);
+        if (src === "yt" || src.startsWith("yt.")) p.set("ref", "youtube" + (src.length > 3 ? "/" + src.slice(3) : ""));
+        if (u.searchParams.has("src")) { u.searchParams.delete("src"); history.replaceState(history.state, "", u.pathname + u.search + u.hash); }
+      }
       fetch("/api/v1/e?" + p, { keepalive: true, cache: "no-store" }).catch(() => {});
     } catch (e) { /* private mode: no count */ }
   };
