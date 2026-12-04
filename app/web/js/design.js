@@ -21,7 +21,8 @@
     let filter = "all";
     const chips = el("div.chips-row", { attrs: { role: "group", "aria-label": "Kind of design" } });
     const grid = el("div.gallery" + (opts.small ? ".small" : ""));
-    const cards = tplList().map((t) => {
+    const RANK = { high: 0, medium: 1, low: 2 };  // 2026-12-04: designs that read well in hiring systems first
+    const cards = tplList().slice().sort((a, b) => (RANK[a.ats] ?? 1) - (RANK[b.ats] ?? 1)).map((t) => {
       const host = el("div.host"), mini = el("div.mini", {}, host);
       const node = el("button.tpl", { type: "button", attrs: { "data-id": t.id }, on: { click: () => opts.pick(t) } },
         mini,

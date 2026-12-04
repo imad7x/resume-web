@@ -43,7 +43,10 @@
 
   const ME = { id: "me", name: "" };
   const HISTORY_GAP = 10 * 60 * 1000, HISTORY_KEEP = 30;
-  const DEFAULT_DESIGN = { template: "charcoal", accent: "", paper: "a4" };
+  /* 2026-12-04: a new resume starts on an ATS-safe one-column design (was "charcoal", two columns), on Letter paper
+     for visitors whose 7xjobs country is the US or Canada (the country menu's cookie `cc`, else the guessed `ccg`). */
+  const cc7x = (() => { try { const m = /(?:^|; )(?:cc|ccg)=([a-z]{2,3})/.exec(document.cookie); return m ? m[1] : ""; } catch (e) { return ""; } })();
+  const DEFAULT_DESIGN = { template: "classic", accent: "", paper: cc7x === "us" || cc7x === "ca" ? "letter" : "a4" };
 
   let dbp = null;
   function db() {

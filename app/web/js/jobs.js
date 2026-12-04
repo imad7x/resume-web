@@ -108,15 +108,15 @@
     await api("resumes/" + made.id, { rev: made.rev, resume, target });
     return { id: made.id, report };
   }
-  function opened(out, job) {
-    RS.afterOpen = "match";
+  function opened(out, job, then) {
+    RS.afterOpen = then || "match";
     location.hash = "#/r/" + out.id;
     const r = out.report;
     toast(r ? `Made for ${jobName(job)}: ${plural(r.lines, "point")} and ${plural(r.skills, "skill")} moved up` : `Made for ${jobName(job)}`);
   }
 
   /* "Tailor to a job": which resume to start from; the job comes from 7xjobs or from a pasted ad. */
-  async function tailorDialog(job, from) {
+  async function tailorDialog(job, from, then) {
     if (!S.lib) await RS.refreshLibrary();
     const list = mains();
     if (!list.length) {
@@ -154,15 +154,22 @@
       }
       return { made: await makeVersion(pick.value, j), job: j };
     } });
-    if (out) opened(out.made, out.job);
+    if (out) opened(out.made, out.job, then);
   }
 
   /* #/tailor/<slug> (7xjobs' "Tailor my resume"): the job from 7xjobs, then the dialog. */
-  async function tailorFromLink(slug) {
+  /* 2026-12-04 `pdf` (7xjobs' job page, "Tailored PDF for this job"): with one resume to start from, no dialog: make the
+     version, open it and download its PDF; with several, the dialog asks which, then the same. */
+  async function tailorFromLink(slug, pdf) {
     try {
       toast("Getting the job from 7xjobs…");
       const job = await jobOf(slug);
-      await tailorDialog(job);
+      if (pdf) {
+        if (!S.lib) await RS.refreshLibrary();
+        const own = mains().filter((r) => !r.job);
+        if (own.length === 1) return opened(await makeVersion(own[0].id, job), job, "pdf");
+      }
+      await tailorDialog(job, null, pdf ? "pdf" : null);
     } catch (err) { toast("Couldn’t tailor: " + err.message); }
   }
 

@@ -104,7 +104,7 @@
     RS.afterOpen = null;
     RS.onEditorOpen(doc);
     if (then) requestAnimationFrame(() => (then === "check" ? RS.openScore() : then === "match" ? RS.openMatch()
-      : then === "letter" ? RS.openLetter() : RS.openDesign()));
+      : then === "letter" ? RS.openLetter() : then === "pdf" ? downloadPdf() : RS.openDesign()));
   }
 
   /* The rail: Profile, then this version's sections (drag to reorder), then "Add section". */

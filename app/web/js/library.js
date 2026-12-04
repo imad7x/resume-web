@@ -79,7 +79,7 @@
           : who ? iconBtn("more", "Rename or remove " + who, (e) => personMenu(e.currentTarget, S.lib.people.find((p) => p.id === S.person))) : null),
       el("div.hero-in", {},
         el("div.hero-text", {},
-          el("h1", { text: !who ? "Welcome." : latest ? `Welcome back, ${who}.` : `${greeting()}, ${who}.` }),
+          el("h1", { text: !who ? "Build a free resume." : latest ? `Welcome back, ${who}.` : `${greeting()}, ${who}.` }),
           latest ? null : el("p", { text: !S.lib.people.length ? "Add a person to start." : "Add your details, pick a design, then download the PDF." }),
           latest ? null : el("div.hero-actions", {},
             !S.lib.people.length ? btn("Add a person", "primary big", addPerson, "user") : null,
@@ -423,39 +423,56 @@
         } catch (err) { toast("Couldn’t import: " + err.message); }
         return;
       }
-      try {
-        const text = /\.(json|html?)$/i.test(f.name) ? await f.text() : "";
-        let resume, design, report = null;
-        if (/\.html?$/i.test(f.name) && text.includes("const JOBS")) {
-          resume = (await api("import/editor", text, "text/html")).resume;
-        } else if (!/\.json$/i.test(f.name)) {
-          /* PDF, Word, OpenDocument, RTF, text, a web page: read on this device (js/import.js, pdf.js) */
-          toast("Reading “" + f.name + "”…");
-          const out = await window.Importer.read(f);
-          resume = out.resume;
-          design = out.design;
-          report = out.report;
-          if (!report || report.empty) throw new Error("no roles, education or skills found in it. Is it a scan or a photo?");
-        } else {
-          const obj = JSON.parse(text);
-          if (obj.resume && obj.design) { resume = obj.resume; design = obj.design; }
-          else {
-            resume = obj;
-            design = obj.meta && obj.meta.resumeApp;
-            if (design) { resume = Object.assign({}, obj); resume.meta = Object.assign({}, obj.meta); delete resume.meta.resumeApp; }
-          }
-          if (!resume || typeof resume !== "object" || !(resume.basics || resume.work)) throw new Error("That JSON doesn’t look like a resume");
-        }
-        const title = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || "Imported";
-        const doc = await api("resumes", { owner: S.person, title, resume, design });
-        location.hash = "#/r/" + doc.id;
-        if (report) importReport(report, f.name);
-        else toast("Imported “" + f.name + "”");
-      } catch (err) {
-        toast("Couldn’t import: " + err.message);
-      }
+      await importOne(f);
     });
     input.click();
+  }
+
+  /* One file, read on this device and made into a resume (the file picker, and 7xjobs' handover below). */
+  async function importOne(f) {
+    try {
+      const text = /\.(json|html?)$/i.test(f.name) ? await f.text() : "";
+      let resume, design, report = null;
+      if (/\.html?$/i.test(f.name) && text.includes("const JOBS")) {
+        resume = (await api("import/editor", text, "text/html")).resume;
+      } else if (!/\.json$/i.test(f.name)) {
+        /* PDF, Word, OpenDocument, RTF, text, a web page: read on this device (js/import.js, pdf.js) */
+        toast("Reading “" + f.name + "”…");
+        const out = await window.Importer.read(f);
+        resume = out.resume;
+        design = out.design;
+        report = out.report;
+        if (!report || report.empty) throw new Error("no roles, education or skills found in it. Is it a scan or a photo?");
+      } else {
+        const obj = JSON.parse(text);
+        if (obj.resume && obj.design) { resume = obj.resume; design = obj.design; }
+        else {
+          resume = obj;
+          design = obj.meta && obj.meta.resumeApp;
+          if (design) { resume = Object.assign({}, obj); resume.meta = Object.assign({}, obj.meta); delete resume.meta.resumeApp; }
+        }
+        if (!resume || typeof resume !== "object" || !(resume.basics || resume.work)) throw new Error("That JSON doesn’t look like a resume");
+      }
+      const title = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || "Imported";
+      const doc = await api("resumes", { owner: S.person, title, resume, design });
+      location.hash = "#/r/" + doc.id;
+      if (report) importReport(report, f.name);
+      else toast("Imported “" + f.name + "”");
+    } catch (err) {
+      toast("Couldn’t import: " + err.message);
+    }
+  }
+
+  /* 2026-12-04: 7xjobs.com/resume read a file and offered "Open it in 7xResume": it left the file in this tab's
+     sessionStorage (same site, nothing uploaded). Take it once, then forget it. */
+  const HANDOFF = "nobs:resume-handoff";
+  async function importHandoff() {
+    let h = null;
+    try { h = JSON.parse(sessionStorage.getItem(HANDOFF) || "null"); sessionStorage.removeItem(HANDOFF); } catch (e) { /* none */ }
+    if (!h || !h.data || !h.name) return toast("The file from 7xjobs wasn’t passed on. Import it here instead.");
+    const bin = atob(h.data), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    await importOne(new File([bytes], h.name, { type: h.type || "" }));
   }
 
   function exportJson(doc) {
@@ -469,6 +486,6 @@
 
   Object.assign(RS, {
     brand, thumbs, renderLibrary, card, cardMenu, personMenu, addPerson, duplicate, newResume, designDialog,
-    importFile, importReport, exportJson, trashDialog,
+    importFile, importOne, importHandoff, importReport, exportJson, trashDialog,
   });
 })();
